@@ -19,7 +19,18 @@ const PLANNING_URL = process.env.PLANNING_SERVICE_URL || "http://localhost:8000"
 const WEB_ORIGIN = process.env.WEB_ORIGIN || "http://localhost:3000";
 
 app.use(helmet());
-app.use(cors({ origin: WEB_ORIGIN.split(",").map((v) => v.trim()), credentials: true }));
+const configuredOrigins = WEB_ORIGIN.split(",").map((v) => v.trim()).filter(Boolean);
+app.use(cors({
+  origin: (origin, callback) => {
+    // Local development may use any available frontend port (3000, 3001, etc.).
+    const isLocalDevelopmentOrigin =
+      process.env.NODE_ENV !== "production" &&
+      !!origin &&
+      /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);
+    callback(null, !origin || configuredOrigins.includes(origin) || isLocalDevelopmentOrigin);
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: "1mb" }));
 app.use((req, res, next) => {
   res.setHeader("X-Request-Id", req.header("x-request-id") || randomUUID());
