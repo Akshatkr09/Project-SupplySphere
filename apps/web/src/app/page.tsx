@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "";
+const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "");
 const NAV = [
   ["overview", "Overview", "⌂"], ["suppliers", "Suppliers", "◈"], ["purchasing", "Purchasing", "⇢"],
   ["inventory", "Inventory", "▦"], ["production", "Production", "⚙"], ["quality", "Quality", "✓"],
