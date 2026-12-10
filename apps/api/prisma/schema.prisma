@@ -182,6 +182,7 @@ model ProductionBatch {
   status BatchStatus @default(HOLD)
   producedAt DateTime @default(now())
   inspection QualityInspection?
+  dispatchLines DispatchLine[]
 }
 model QualityInspection {
   id String @id @default(cuid())
