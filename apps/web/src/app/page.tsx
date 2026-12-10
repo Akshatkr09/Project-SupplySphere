@@ -136,8 +136,10 @@ export default function Home() {
     catch (e: any) { fail(e.message); } finally { setBusy(false); }
   };
   const runMrp = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); fail("");
-    try { const r = await request("/api/planning/mrp", token, { method: "POST", body: JSON.stringify({ demand: [{ itemId: mrpItem, quantity: Number(mrpQty) }], safetyStock: 5 }) }); setMrpResult(r); }
+    e.preventDefault(); const form=e.currentTarget as HTMLFormElement;
+    const productId=String(new FormData(form).get("product") || "");
+    setMrpItem(productId); setBusy(true); fail("");
+    try { const r = await request("/api/planning/mrp", token, { method: "POST", body: JSON.stringify({ demand: [{ itemId: productId, quantity: Number(mrpQty) }], safetyStock: 5 }) }); setMrpResult(r); }
     catch (e: any) { fail(e.message); } finally { setBusy(false); }
   };
   const lookupItem = async (e: FormEvent) => {
@@ -192,7 +194,7 @@ export default function Home() {
       </div>}
 
       {tab === "purchasing" && <div className="content stack">
-        <Panel title={user.role === "SUPPLIER" ? "My purchase orders" : "Purchase orders"} subtitle="Monitor purchasing commitments and receiving status"><Table rows={data.purchaseOrders || []} columns={["poNumber","supplier","status","expectedAt","notes"]}/></Panel>
+        <Panel title={user.role === "SUPPLIER" ? "My purchase orders" : "Purchase orders"} subtitle="Monitor purchasing commitments and receiving status"><Table rows={(data.purchaseOrders || []).map((p: Row) => ({...p, supplierName:p.supplier?.name || "—"}))} columns={["poNumber","supplierName","status","expectedAt","notes"]}/></Panel>
         {user.role !== "SUPPLIER" && <div className="two-col"><Panel title="Create purchase order" subtitle="Raise a supplier order for one line item">
           <form className="form-grid" onSubmit={(e) => submit(e, "/api/purchase-orders", (v) => ({ poNumber:v.poNumber, supplierId:v.supplierId, expectedAt:new Date(v.expectedAt).toISOString(), notes:v.notes, lines:[{itemId:v.itemId, quantity:Number(v.quantity), unitPrice:Number(v.unitPrice)}] }))}>
             <Field label="PO number" name="poNumber" placeholder="PO-2026-002"/><Field label="Supplier" name="supplierId" options={selectedSuppliers}/><Field label="Expected date" name="expectedAt" type="date"/><Field label="Item" name="itemId" options={selectedItems}/><Field label="Quantity" name="quantity" type="number"/><Field label="Unit price" name="unitPrice" type="number"/><Field label="Notes" name="notes" required={false}/><button className="primary" disabled={busy}>Create purchase order →</button>
@@ -206,14 +208,14 @@ export default function Home() {
       </div>}
 
       {tab === "inventory" && <div className="content stack">
-        <Panel title="Stock by warehouse" subtitle="On-hand, reserved and available quantities"><div className="panel-tools"><a className="secondary link-button" href={API + "/api/integrations/inventory.csv"} target="_blank" rel="noreferrer">Export CSV ↗</a></div><Table rows={data.stock || []} columns={["sku","item","warehouse","onHand","reserved","available","reorderPoint","lowStock"]}/></Panel>
+        <Panel title="Stock by warehouse" subtitle="On-hand, reserved and available quantities"><div className="panel-tools"><button className="secondary link-button" onClick={async () => { try { const r=await fetch(API+"/api/integrations/inventory.csv",{headers:{Authorization:"Bearer "+token}}); if(!r.ok) throw new Error("Could not export inventory"); const blob=await r.blob(); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download="supplysphere-inventory.csv"; a.click(); URL.revokeObjectURL(url); } catch(e:any) { fail(e.message); } }}>Export CSV ↗</button></div><Table rows={data.stock || []} columns={["sku","item","warehouse","onHand","reserved","available","reorderPoint","lowStock"]}/></Panel>
         <div className="two-col"><Panel title="Add inventory item" subtitle="Register a raw material or finished good"><form className="form-grid" onSubmit={(e) => submit(e, "/api/items", (v) => ({...v,reorderPoint:Number(v.reorderPoint),isFinishedGood:v.isFinishedGood === "true"}))}>
           <Field label="SKU" name="sku" placeholder="RM-COPPER"/><Field label="Item name" name="name"/><Field label="Unit" name="unit" defaultValue="pcs"/><Field label="Reorder point" name="reorderPoint" type="number" defaultValue="0"/><Field label="Item type" name="isFinishedGood" options={[{value:"false",label:"Raw material / component"},{value:"true",label:"Finished good"}]}/><button className="primary" disabled={busy}>Add item →</button>
         </form></Panel><Panel title="Stock adjustment" subtitle="Correct a count with a reason and audit record"><form className="form-grid" onSubmit={(e) => submit(e, "/api/inventory/adjustments", (v) => ({itemId:v.itemId,warehouseId:v.warehouseId,quantityDelta:Number(v.quantityDelta),reason:v.reason}))}>
           <Field label="Item" name="itemId" options={selectedItems}/><Field label="Warehouse" name="warehouseId" options={selectedWarehouses}/><Field label="Quantity change (+/-)" name="quantityDelta" type="number"/><Field label="Reason" name="reason"/><button className="primary" disabled={busy}>Post adjustment →</button>
         </form></Panel></div>
         <div className="two-col"><Panel title="Warehouse directory" subtitle="Active storage locations"><Table rows={warehouses} columns={["code","name","location"]}/></Panel><Panel title="Add warehouse" subtitle="Register a receiving or storage site"><form className="form-grid" onSubmit={(e) => submit(e, "/api/warehouses")}><Field label="Warehouse code" name="code"/><Field label="Warehouse name" name="name"/><Field label="Location" name="location"/><button className="primary" disabled={busy}>Add warehouse →</button></form></Panel></div>
-        <Panel title="Barcode / QR lookup" subtitle="Type or scan an item SKU using a camera-enabled scanner"><form className="inline-form" onSubmit={lookupItem}><input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Scan or enter an SKU (e.g. RM-STEEL)"/><button className="secondary">Find item</button></form>{lookupResult && <div className="lookup-result"><b>{lookupResult.sku} · {lookupResult.name}</b><span>{lookupResult.unit} · Reorder point {lookupResult.reorderPoint}</span></div>}</Panel>
+        <Panel title="Barcode / QR lookup" subtitle="Type an SKU or use a USB / keyboard barcode scanner"><form className="inline-form" onSubmit={lookupItem}><input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Scan or enter an SKU (e.g. RM-STEEL)"/><button className="secondary">Find item</button></form>{lookupResult && <div className="lookup-result"><b>{lookupResult.sku} · {lookupResult.name}</b><span>{lookupResult.unit} · Reorder point {lookupResult.reorderPoint}</span></div>}</Panel>
         <Panel title="Import item master" subtitle="CSV columns: sku,name,unit. Existing SKUs are skipped."><form className="form-grid" onSubmit={(e) => submit(e, "/api/integrations/items/import", (v) => ({csv:v.csv}))}><Field label="CSV data" name="csv" required={true} placeholder={'sku,name,unit\nRM-COPPER,Copper wire,kg'}/><button className="primary" disabled={busy}>Validate and import →</button></form></Panel>
       </div>}
 
@@ -236,7 +238,7 @@ export default function Home() {
           <Panel title="Inventory aging / production yield" subtitle="Analytics endpoints are available in FastAPI; API details are in the OpenAPI documentation"><div className="metric-cards"><div><b>MRP</b><span>Single-level BOM explosion</span></div><div><b>Supplier performance</b><span>Receipt dates vs expected dates</span></div><div><b>Inventory aging</b><span>0–30 / 31–60 / 61–90 / 90+ days</span></div><div><b>Production yield</b><span>Accepted units / produced units</span></div></div></Panel>
         </div>}
 
-      {tab === "audit" && <div className="content stack"><Panel title="Audit history" subtitle="Recent actions across suppliers, inventory and production"><Table rows={data.audit || []} columns={["action","entity","entityId","userId","createdAt"]}/></Panel><Panel title="Inventory movement ledger" subtitle="Append-only evidence for each stock movement"><Table rows={data.ledger || []} columns={["type","item","warehouse","quantityDelta","reference","createdAt"]}/></Panel></div>}
+      {tab === "audit" && <div className="content stack"><Panel title="Audit history" subtitle="Recent actions across suppliers, inventory and production"><Table rows={data.audit || []} columns={["action","entity","entityId","userId","createdAt"]}/></Panel><Panel title="Inventory movement ledger" subtitle="Append-only evidence for each stock movement"><Table rows={(data.ledger || []).map((l: Row) => ({...l, item:l.item?.sku || l.itemId, warehouse:l.warehouse?.name || l.warehouseId}))} columns={["type","item","warehouse","quantityDelta","reference","createdAt"]}/></Panel></div>}
       <footer className="footer"><span>SupplySphere Operations Suite</span><span>Demo environment · Synthetic data only</span><span>Project 15 · Orion LMS</span></footer>
     </main>
   </div>;
