@@ -415,13 +415,22 @@ app.get("/openapi.json", (_req, res) => res.json({
     "/ready": { get: { summary: "Database readiness", responses: { "200": { description: "Database is reachable" } } } },
     "/api/auth/login": { post: { summary: "Sign in", responses: { "200": { description: "Access and refresh tokens" }, "401": { description: "Invalid credentials" } } } },
     "/api/auth/refresh": { post: { summary: "Rotate refresh token", responses: { "200": { description: "New token pair" }, "401": { description: "Invalid or expired refresh token" } } } },
-    "/api/suppliers": { get: { summary: "List suppliers", security: [{ bearerAuth: [] }], responses: { "200": { description: "Supplier list" } }, post: { summary: "Create supplier", security: [{ bearerAuth: [] }], responses: { "201": { description: "Supplier created" } } } },
-    "/api/purchase-orders": { get: { summary: "List purchase orders", security: [{ bearerAuth: [] }], responses: { "200": { description: "Purchase order list" } }, post: { summary: "Create purchase order", security: [{ bearerAuth: [] }], responses: { "201": { description: "Purchase order created" } } } },
+    "/api/suppliers": {
+      get: { summary: "List suppliers", security: [{ bearerAuth: [] }], responses: { "200": { description: "Supplier list" } } },
+      post: { summary: "Create supplier", security: [{ bearerAuth: [] }], responses: { "201": { description: "Supplier created" } } }
+    },
+    "/api/purchase-orders": {
+      get: { summary: "List purchase orders", security: [{ bearerAuth: [] }], responses: { "200": { description: "Purchase order list" } } },
+      post: { summary: "Create purchase order", security: [{ bearerAuth: [] }], responses: { "201": { description: "Purchase order created" } } }
+    },
     "/api/goods-receipts": { post: { summary: "Post goods receipt and stock movements atomically", security: [{ bearerAuth: [] }], responses: { "201": { description: "Receipt posted" }, "409": { description: "Duplicate or invalid receipt" } } } },
     "/api/inventory/stock": { get: { summary: "Read on-hand, reserved and available stock", security: [{ bearerAuth: [] }], responses: { "200": { description: "Inventory balances" } } } },
     "/api/work-orders/{id}/release": { post: { summary: "Reserve BOM materials and release work order", security: [{ bearerAuth: [] }], responses: { "200": { description: "Work order released" }, "409": { description: "Insufficient stock or conflict" } } } },
     "/api/batches/{id}/inspection": { post: { summary: "Pass or fail a production batch", security: [{ bearerAuth: [] }], responses: { "201": { description: "Inspection saved" } } } },
-    "/api/dispatches": { get: { summary: "List dispatches", security: [{ bearerAuth: [] }], responses: { "200": { description: "Dispatch list" } }, post: { summary: "Create a dispatch from released batches", security: [{ bearerAuth: [] }], responses: { "201": { description: "Dispatch ready" }, "409": { description: "Batch is not quality released" } } } },
+    "/api/dispatches": {
+      get: { summary: "List dispatches", security: [{ bearerAuth: [] }], responses: { "200": { description: "Dispatch list" } } },
+      post: { summary: "Create a dispatch from released batches", security: [{ bearerAuth: [] }], responses: { "201": { description: "Dispatch ready" }, "409": { description: "Batch is not quality released" } } }
+    },
     "/api/planning/mrp": { post: { summary: "Run explainable material requirements planning", security: [{ bearerAuth: [] }], responses: { "200": { description: "Material requirements" } } } }
   }
 }));
