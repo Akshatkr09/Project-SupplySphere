@@ -1,4 +1,4 @@
-import express, { Request, Response, NextFunction } from "express";
+import express, { Request, Response, NextFunction, RequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -27,8 +27,10 @@ app.use((req, res, next) => {
 });
 
 type AuthedRequest = Request & { user?: { id: string; role: string; supplierId: string | null; name: string; email: string } };
-const asyncRoute = (fn: (req: AuthedRequest, res: Response) => Promise<unknown>) =>
-  (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req as AuthedRequest, res)).catch(next);
+const asyncRoute = (fn: (req: AuthedRequest, res: Response) => Promise<unknown>): RequestHandler =>
+  (req, res, next): void => {
+    void Promise.resolve(fn(req as AuthedRequest, res)).catch(next);
+  };
 
 const requireAuth = asyncRoute(async (req, res) => {
   const header = req.header("authorization");
@@ -43,8 +45,12 @@ const requireAuth = asyncRoute(async (req, res) => {
     return res.status(401).json({ error: "Session expired or invalid" });
   }
 });
-const allow = (...roles: string[]) => (req: AuthedRequest, res: Response, next: NextFunction) => {
-  if (!req.user || !roles.includes(req.user.role)) return res.status(403).json({ error: "You do not have permission for this action" });
+const allow = (...roles: string[]): RequestHandler => (req, res, next): void => {
+  const authed = req as AuthedRequest;
+  if (!authed.user || !roles.includes(authed.user.role)) {
+    res.status(403).json({ error: "You do not have permission for this action" });
+    return;
+  }
   next();
 };
 const audit = (tx: Prisma.TransactionClient | PrismaClient, userId: string, action: string, entity: string, entityId: string, details?: unknown) =>
@@ -231,7 +237,7 @@ app.post("/api/inventory/adjustments", requireAuth, allow("ADMIN", "WAREHOUSE", 
   res.status(201).json(row);
 }));
 
-app.get("/api/boms", requireAuth, allow("ADMIN", "PLANNER", "PRODUCTION", "FINANCE"), asyncRoute(async (_req, res) => res.json(await prisma.bom.findMany({ include: { productItem: true, lines: { include: { item: true } } }, orderBy: { code: "asc" } }))));
+app.get("/api/boms", requireAuth, allow("ADMIN", "PLANNER", "FINANCE"), asyncRoute(async (_req, res) => res.json(await prisma.bom.findMany({ include: { productItem: true, lines: { include: { item: true } } }, orderBy: { code: "asc" } }))));
 app.post("/api/boms", requireAuth, allow("ADMIN", "PLANNER"), asyncRoute(async (req, res) => {
   const s = z.object({ code: textValue, productItemId: textValue, version: z.coerce.number().int().positive().default(1), lines: z.array(z.object({ itemId: textValue, quantityPerUnit: numberValue })).min(1) }).safeParse(req.body);
   if (!s.success) return res.status(400).json({ error: "Provide a product and at least one component" });
@@ -475,6 +481,13 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 if (require.main === module) {
-  app.listen(PORT, "0.0.0.0", () => console.log(JSON.stringify({ level: "info", message: "SupplySphere API listening", port: PORT })));
+  const server = app.listen(PORT, "0.0.0.0", () => console.log(JSON.stringify({ level: "info", message: "SupplySphere API listening", port: PORT })));
+  const shutdown = (signal: string) => {
+    console.log(JSON.stringify({ level: "info", message: "Graceful shutdown", signal }));
+    server.close(() => { void prisma.$disconnect().finally(() => process.exit(0)); });
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 export { app };
