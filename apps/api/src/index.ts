@@ -480,14 +480,4 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: "The request could not be completed" });
 });
 
-if (require.main === module) {
-  const server = app.listen(PORT, "0.0.0.0", () => console.log(JSON.stringify({ level: "info", message: "SupplySphere API listening", port: PORT })));
-  const shutdown = (signal: string) => {
-    console.log(JSON.stringify({ level: "info", message: "Graceful shutdown", signal }));
-    server.close(() => { void prisma.$disconnect().finally(() => process.exit(0)); });
-    setTimeout(() => process.exit(1), 10000).unref();
-  };
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
-  process.on("SIGINT", () => shutdown("SIGINT"));
-}
 export { app };
