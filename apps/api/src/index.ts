@@ -331,7 +331,7 @@ app.post("/api/dispatches", requireAuth, allow("ADMIN", "WAREHOUSE", "FINANCE"),
       for (const line of s.data.lines) {
         const batch = await tx.productionBatch.findUnique({ where: { id: line.batchId }, include: { item: true } });
         if (!batch || batch.status !== "RELEASED" || batch.itemId !== line.itemId) throw new Error("Only quality-released batches of the selected item can be dispatched");
-        const dispatched = await tx.dispatchLine.aggregate({ where: { batchId: batch.id, dispatch: { status: "DISPATCHED" } }, _sum: { quantity: true } });
+        const dispatched = await tx.dispatchLine.aggregate({ where: { batchId: batch.id, dispatch: { status: { in: ["READY", "DISPATCHED"] } } }, _sum: { quantity: true } });
         if ((dispatched._sum.quantity || 0) + line.quantity > batch.quantity + 0.0001) throw new Error("Dispatch quantity exceeds available batch output");
       }
       const dispatch = await tx.dispatch.create({ data: { dispatchNumber: s.data.dispatchNumber, customerName: s.data.customerName, status: "READY", lines: { create: s.data.lines } }, include: { lines: { include: { item: true } } } });
@@ -387,6 +387,45 @@ app.get("/api/analytics/supplier-performance", requireAuth, allow("ADMIN", "PROC
   res.json(await response.json());
 }));
 app.get("/api/audit-logs", requireAuth, allow("ADMIN", "FINANCE"), asyncRoute(async (_req, res) => res.json(await prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 }))));
+
+
+app.get("/api/analytics/inventory-aging", requireAuth, allow("ADMIN", "WAREHOUSE", "FINANCE"), asyncRoute(async (_req, res) => {
+  const lines = await prisma.receiptLine.findMany({ include: { item: true, receipt: true } });
+  const payload = { lots: lines.map((line) => ({ item: line.item.name, sku: line.item.sku, quantity: line.quantity, received_at: line.receipt.receivedAt.toISOString().slice(0, 10) })) };
+  const response = await fetch(PLANNING_URL + "/analytics/inventory-aging", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return res.status(502).json({ error: "Inventory aging analytics failed" });
+  res.json({ ...await response.json(), note: "Receipt-lot age before FIFO depletion allocation; use the stock ledger for current on-hand." });
+}));
+app.get("/api/analytics/production-yield", requireAuth, allow("ADMIN", "PLANNER", "QUALITY", "FINANCE"), asyncRoute(async (_req, res) => {
+  const batches = await prisma.productionBatch.findMany({ include: { inspection: true } });
+  const produced = batches.reduce((sum, batch) => sum + batch.quantity, 0);
+  const accepted = batches.filter((batch) => batch.inspection?.result === "PASSED").reduce((sum, batch) => sum + batch.quantity, 0);
+  const rejected = batches.filter((batch) => batch.inspection?.result === "FAILED").reduce((sum, batch) => sum + batch.quantity, 0);
+  const response = await fetch(PLANNING_URL + "/analytics/production-yield", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ produced, accepted, rejected }), signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return res.status(502).json({ error: "Production yield analytics failed" });
+  res.json(await response.json());
+}));
+app.get("/openapi.json", (_req, res) => res.json({
+  openapi: "3.1.0",
+  info: { title: "SupplySphere API", version: "1.0.0", description: "Procurement, warehouse, production, quality and dispatch REST API. Protected routes use a Bearer access token." },
+  servers: [{ url: process.env.PUBLIC_API_URL || "http://localhost:4000" }],
+  components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },
+  paths: {
+    "/health": { get: { summary: "Liveness", responses: { "200": { description: "API is running" } } } },
+    "/ready": { get: { summary: "Database readiness", responses: { "200": { description: "Database is reachable" } } } },
+    "/api/auth/login": { post: { summary: "Sign in", responses: { "200": { description: "Access and refresh tokens" }, "401": { description: "Invalid credentials" } } } },
+    "/api/auth/refresh": { post: { summary: "Rotate refresh token", responses: { "200": { description: "New token pair" }, "401": { description: "Invalid or expired refresh token" } } } },
+    "/api/suppliers": { get: { summary: "List suppliers", security: [{ bearerAuth: [] }], responses: { "200": { description: "Supplier list" } }, post: { summary: "Create supplier", security: [{ bearerAuth: [] }], responses: { "201": { description: "Supplier created" } } } },
+    "/api/purchase-orders": { get: { summary: "List purchase orders", security: [{ bearerAuth: [] }], responses: { "200": { description: "Purchase order list" } }, post: { summary: "Create purchase order", security: [{ bearerAuth: [] }], responses: { "201": { description: "Purchase order created" } } } },
+    "/api/goods-receipts": { post: { summary: "Post goods receipt and stock movements atomically", security: [{ bearerAuth: [] }], responses: { "201": { description: "Receipt posted" }, "409": { description: "Duplicate or invalid receipt" } } } },
+    "/api/inventory/stock": { get: { summary: "Read on-hand, reserved and available stock", security: [{ bearerAuth: [] }], responses: { "200": { description: "Inventory balances" } } } },
+    "/api/work-orders/{id}/release": { post: { summary: "Reserve BOM materials and release work order", security: [{ bearerAuth: [] }], responses: { "200": { description: "Work order released" }, "409": { description: "Insufficient stock or conflict" } } } },
+    "/api/batches/{id}/inspection": { post: { summary: "Pass or fail a production batch", security: [{ bearerAuth: [] }], responses: { "201": { description: "Inspection saved" } } } },
+    "/api/dispatches": { get: { summary: "List dispatches", security: [{ bearerAuth: [] }], responses: { "200": { description: "Dispatch list" } }, post: { summary: "Create a dispatch from released batches", security: [{ bearerAuth: [] }], responses: { "201": { description: "Dispatch ready" }, "409": { description: "Batch is not quality released" } } } },
+    "/api/planning/mrp": { post: { summary: "Run explainable material requirements planning", security: [{ bearerAuth: [] }], responses: { "200": { description: "Material requirements" } } } }
+  }
+}));
+app.get("/docs", (_req, res) => res.type("html").send('<!doctype html><html><head><title>SupplySphere API</title><link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:"/openapi.json",dom_id:"#swagger-ui"});</script></body></html>'));
 
 app.get("/api/integrations/inventory.csv", requireAuth, allow("ADMIN", "WAREHOUSE", "FINANCE"), asyncRoute(async (_req, res) => {
   const rows = await prisma.item.findMany({ include: { ledger: { include: { warehouse: true } } }, orderBy: { sku: "asc" } });
