@@ -2,7 +2,10 @@
   "name": "supplysphere",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/api", "apps/web"],
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
   "scripts": {
     "dev:api": "tsx watch apps/api/src/index.ts",
     "dev:web": "npm run dev --workspace @supplysphere/web",
@@ -11,7 +14,7 @@
     "start:api": "node apps/api/dist/index.js",
     "start:web": "npm run start --workspace @supplysphere/web",
     "db:generate": "prisma generate --schema apps/api/prisma/schema.prisma",
-    "db:migrate": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
+    "db:migrate": "prisma db push --schema apps/api/prisma/schema.prisma",
     "db:seed": "tsx apps/api/prisma/seed.ts",
     "test": "vitest run",
     "lint": "tsc -p apps/api/tsconfig.json --noEmit"
