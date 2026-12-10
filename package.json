@@ -7,7 +7,7 @@
     "apps/web"
   ],
   "scripts": {
-    "dev:api": "tsx watch apps/api/src/server.ts",
+    "dev:api": "node --env-file=.env --import tsx --watch apps/api/src/server.ts",
     "dev:web": "npm run dev --workspace @supplysphere/web",
     "build:api": "tsc -p apps/api/tsconfig.json",
     "build:web": "npm run build --workspace @supplysphere/web",
