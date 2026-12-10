@@ -6,7 +6,7 @@
 [functions]
   node_bundler = "esbuild"
   external_node_modules = ["@prisma/client"]
-  included_files = ["apps/api/prisma/**"]
+  included_files = ["apps/api/prisma/**", "node_modules/.prisma/client/**"]
 
 [[redirects]]
   from = "/api/*"
