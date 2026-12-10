@@ -1,0 +1,7 @@
+# Suggested module ownership for review routing.
+# Replace @Akshatkr09 with actual team handles if a team is added.
+/apps/api/prisma/ @Akshatkr09
+/apps/api/src/ @Akshatkr09
+/apps/web/ @Akshatkr09
+/services/planning/ @Akshatkr09
+/docs/ @Akshatkr09
