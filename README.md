@@ -34,7 +34,7 @@ Prerequisites: Node.js 20+, Python 3.11+, Docker.
 1. Copy `.env.example` to `.env` and set `DATABASE_URL` plus JWT secrets.
 2. Start infrastructure: `docker compose up -d postgres redis`.
 3. Install dependencies: `npm install`.
-4. Generate Prisma Client and migrate: `npm run db:generate && npm run db:migrate`.
+4. Generate Prisma Client and apply the schema: `npm run db:generate && npm run db:migrate`. The starter uses Prisma schema push; the schema is kept in version control and this can later move to reviewed SQL migrations as the data model stabilizes.
 5. Seed demo data: `npm run db:seed`.
 6. Start API + web: `npm run dev:api` and `npm run dev:web`.
 7. Start planning service: `cd services/planning && python -m venv .venv && pip install -r requirements.txt && uvicorn main:app --reload --port 8000`.
