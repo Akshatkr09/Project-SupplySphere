@@ -1,7 +1,5 @@
-FROM node:20-alpine
+FROM node:20-alpine AS build
 WORKDIR /app
-ARG NEXT_PUBLIC_API_URL=http://localhost:4000
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json ./
 COPY apps/api/package.json apps/api/package.json
@@ -9,5 +7,7 @@ COPY apps/web/package.json apps/web/package.json
 RUN npm install --include=dev
 COPY . .
 RUN npm run build:web
-EXPOSE 3000
-CMD ["npm", "run", "start:web"]
+
+FROM nginx:1.27-alpine
+COPY --from=build /app/apps/web/out /usr/share/nginx/html
+EXPOSE 80
