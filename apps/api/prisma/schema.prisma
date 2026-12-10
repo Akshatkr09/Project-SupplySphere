@@ -64,6 +64,8 @@ model Item {
   reorderPoint Float @default(0)
   isFinishedGood Boolean @default(false)
   ledger StockLedger[]
+  purchaseOrderLines PurchaseOrderLine[]
+  receiptLines ReceiptLine[]
   bomForProduct Bom[] @relation("ProductItem")
   bomLines BomLine[]
   receiptLines ReceiptLine[]
