@@ -1,0 +1,35 @@
+name: SupplySphere CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: supplysphere
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d supplysphere"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: npm install
+      - run: npm run db:generate
+      - run: npm run lint
+      - run: npm test
+      - run: pip install -r services/planning/requirements.txt
+      - run: pytest services/planning/tests
