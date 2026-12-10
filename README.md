@@ -54,7 +54,15 @@ See `.env.example`. Never commit real credentials. Set production values in the 
 The Express API exposes OpenAPI documentation at `/docs` and the raw specification at `/openapi.json`. An importable Postman collection is in `docs/SupplySphere.postman_collection.json`.
 
 ## Deployment
-The intended low-friction deployment is three Render web services (Next.js, Express API and FastAPI) with a private Neon PostgreSQL connection. Configure `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `PLANNING_SERVICE_URL`, `NEXT_PUBLIC_API_URL` and `WEB_ORIGIN` as service environment variables. Database migrations and seeding are run as controlled release commands. The database must not be exposed directly to browsers.
+The current hosting layout is:
+- **Netlify:** static Next.js export plus the Express API bundled as a serverless function on the same origin. A public Deploy Preview is ready at [SupplySphere preview](https://6b1a9da68bcb682e9537a53b--supply-sphere.netlify.app/).
+- **Neon:** dedicated PostgreSQL project supplysphere-db; schema and synthetic demo data have been applied and verified.
+- **Cloudflare:** services/planning contains the Python Worker entrypoint and PyWrangler configuration. The FastAPI service still needs a PyWrangler build/deploy run; it is not yet a live endpoint.
+- **Render:** the connected Hobby workspace is at its 25-service limit, so no Render service was created.
+
+Before sign-in and database-backed actions work on Netlify, add these as **secret runtime variables** in the Netlify project settings (not public build variables): DATABASE_URL (copy from Neon connection details), JWT_ACCESS_SECRET and JWT_REFRESH_SECRET (two independently generated random secrets). Set WEB_ORIGIN to the public Netlify site origin. Then publish the approved preview to production from the Netlify dashboard. The connected Netlify management permission currently rejects secret-variable writes, so these values were not saved by automation.
+
+For hosted planning/analytics, deploy services/planning using PyWrangler and set PLANNING_SERVICE_URL to its Worker URL. Local FastAPI runs at http://localhost:8000. Never expose the database URL or JWT secrets to the browser or commit them to Git.
 
 ## Assessment coverage and boundaries
 The implementation maps to all 15 assessment themes: manufacturing UI; REST APIs; relational schema and migrations; RBAC/resource scope and audit; explainable MRP; FastAPI analytics; transactional production workflow; validated CSV import/export and QR-ready item codes; Docker; domain ownership guidance; GitHub Actions; inventory/production regression tests; OpenAPI/Postman; cloud deployment configuration; and incident runbook.
