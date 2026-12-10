@@ -5,14 +5,57 @@ datasource db {
   provider = "postgresql"
   url = env("DATABASE_URL")
 }
-enum Role {\n  ADMIN\n  PROCUREMENT\n  SUPPLIER\n  WAREHOUSE\n  PLANNER\n  QUALITY\n  FINANCE\n}
-enum OrderStatus {\n  DRAFT\n  SUBMITTED\n  APPROVED\n  PART_RECEIVED\n  RECEIVED\n  CANCELLED\n}
-enum WorkOrderStatus {\n  DRAFT\n  RELEASED\n  IN_PROGRESS\n  COMPLETED\n  CANCELLED\n}
-enum LedgerType {\n  RECEIPT\n  ISSUE\n  ADJUSTMENT\n  PRODUCTION_OUTPUT\n  DISPATCH\n}
-enum ReservationStatus {\n  ACTIVE\n  CONSUMED\n  RELEASED\n}
-enum InspectionStatus {\n  PENDING\n  PASSED\n  FAILED\n}
-enum BatchStatus {\n  HOLD\n  RELEASED\n  DISPATCHED\n}
-enum DispatchStatus {\n  DRAFT\n  READY\n  DISPATCHED\n}
+enum Role {
+  ADMIN
+  PROCUREMENT
+  SUPPLIER
+  WAREHOUSE
+  PLANNER
+  QUALITY
+  FINANCE
+}
+enum OrderStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  PART_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+enum WorkOrderStatus {
+  DRAFT
+  RELEASED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+enum LedgerType {
+  RECEIPT
+  ISSUE
+  ADJUSTMENT
+  PRODUCTION_OUTPUT
+  DISPATCH
+}
+enum ReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+}
+enum InspectionStatus {
+  PENDING
+  PASSED
+  FAILED
+}
+enum BatchStatus {
+  HOLD
+  RELEASED
+  DISPATCHED
+}
+enum DispatchStatus {
+  DRAFT
+  READY
+  DISPATCHED
+}
 model User {
   id String @id @default(cuid())
   name String
