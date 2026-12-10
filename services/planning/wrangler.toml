@@ -1,0 +1,4 @@
+name = "supplysphere-planning"
+main = "worker.py"
+compatibility_date = "2026-12-10"
+compatibility_flags = ["python_workers"]
