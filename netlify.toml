@@ -1,5 +1,5 @@
 [build]
-  command = "npm install && npm run build:web"
+  command = "npm install && npm run db:generate && npm run build:web"
   publish = "apps/web/out"
   functions = "netlify/functions"
 
