@@ -26,7 +26,7 @@ app.use(cors({
     const isLocalDevelopmentOrigin =
       process.env.NODE_ENV !== "production" &&
       !!origin &&
-      /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
     callback(null, !origin || configuredOrigins.includes(origin) || isLocalDevelopmentOrigin);
   },
   credentials: true
